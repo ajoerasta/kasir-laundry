@@ -15,7 +15,7 @@ const TRANSISI_VALID = {
   batal: []
 };
 
-const rupiah = n => "Rp" + Number(n || 0).toLocaleString("id-ID");
+// rupiah() sudah didefinisikan di owner.js, jangan dideklarasikan ulang
 const buatKunci = () => crypto.randomUUID();
 
 // ============================================================
@@ -41,6 +41,9 @@ async function bukaShift(modal) {
 
 // Minta modal awal lewat layar, lalu buka shift. Resolve setelah shift terbuka.
 function mintaModalAwal() {
+  // simpan layar sekarang supaya bisa dikembalikan setelah shift dibuka
+  const sebelumnya = [...app.childNodes];
+  const pulihkan = () => app.replaceChildren(...sebelumnya);
   return new Promise((resolve, reject) => {
     const modal = el("input", {
       type: "number", inputmode: "numeric", min: 0, step: 1,
@@ -54,15 +57,16 @@ function mintaModalAwal() {
           try {
             await bukaShift(modal.value);
             pesan("Shift dibuka", true);
+            pulihkan();
             resolve();
           } catch (e) {
             pesan(terjemah(e));
-            reject(e);
           }
         })
       },
         el("label", {}, "Modal awal (Rp)"), modal,
-        el("button", { type: "submit" }, "Buka shift"))
+        el("button", { type: "submit" }, "Buka shift")),
+      el("button", { class: "plain", onclick: () => { pulihkan(); reject(new Error("Shift belum dibuka")); } }, "Kembali")
     ]);
   });
 }
@@ -166,10 +170,11 @@ async function layarOrderBaru() {
     // --- bagian pelanggan ---
     const pelangganBox = el("div", { class: "card" },
       el("h2", {}, "Pelanggan"),
-      state.pelanggan
+      state.pelanggan || state.namaBaru
         ? el("div", { class: "row" },
-            el("div", {}, state.pelanggan.nama, el("small", {}, state.pelanggan.hp || "")),
-            el("button", { class: "soft", onclick: () => { state.pelanggan = null; gambar(); } }, "Ganti"))
+            el("div", {}, (state.pelanggan || state.namaBaru).nama,
+              el("small", {}, ((state.pelanggan || state.namaBaru).hp || "") + (state.pelanggan ? "" : " · baru"))),
+            el("button", { class: "soft", onclick: () => { state.pelanggan = state.namaBaru = null; gambar(); } }, "Ganti"))
         : el("button", { class: "soft", onclick: aman(pilihPelanggan) }, "Cari / tambah pelanggan")
     );
 
@@ -280,6 +285,11 @@ async function layarOrderBaru() {
     );
   }
 
+  function tampilkanOrder() {
+    halaman("Order baru", akun.laundry, [wadah]);
+    gambar();
+  }
+
   // --- pilih/tambah pelanggan ---
   async function pilihPelanggan() {
     const cari = el("input", { type: "text", placeholder: "Nama atau HP", autocomplete: "off" });
@@ -289,7 +299,7 @@ async function layarOrderBaru() {
     const alamatBaru = el("input", { type: "text", maxlength: 200, autocomplete: "off" });
 
     async function cariPelanggan() {
-      const q = cari.value.trim();
+      const q = cari.value.replace(/[,()%*"\\]/g, "").trim();
       if (!q) return hasilBox.replaceChildren(el("div", {}, "Ketik nama atau HP"));
       const { data, error } = await sb.from("pelanggan")
         .select("id,nama,hp,alamat")
@@ -302,7 +312,7 @@ async function layarOrderBaru() {
           ? el("div", {}, "Tidak ditemukan. Tambah di bawah.")
           : el("div", {}, ...data.map(p => el("button", {
               class: "soft",
-              onclick: () => { state.pelanggan = p; state.namaBaru = null; gambar(); }
+              onclick: () => { state.pelanggan = p; state.namaBaru = null; tampilkanOrder(); }
             }, p.nama + " · " + p.hp)))
       );
     }
@@ -319,19 +329,18 @@ async function layarOrderBaru() {
         if (!nama || !hp) return pesan("Nama dan HP wajib diisi");
         state.namaBaru = { nama, hp, alamat: alamatBaru.value.trim() || null };
         state.pelanggan = null;
-        gambar();
+        tampilkanOrder();
       }) },
         el("h2", {}, "Tambah pelanggan baru"),
         el("label", {}, "Nama"), namaBaru,
         el("label", {}, "HP"), hpBaru,
         el("label", {}, "Alamat (opsional)"), alamatBaru,
         el("button", { type: "submit" }, "Pakai pelanggan ini")),
-      el("button", { class: "plain", onclick: aman(gambar) }, "Kembali")
+      el("button", { class: "plain", onclick: tampilkanOrder }, "Kembali")
     ]);
   }
 
-  halaman("Order baru", akun.laundry, [wadah]);
-  gambar();
+  tampilkanOrder();
 }
 
 // ============================================================
@@ -344,7 +353,7 @@ function layarSukses(h) {
       el("div", { class: "row" }, el("div", {}, "Total"), el("strong", {}, rupiah(h.total))),
       el("div", { class: "row" }, el("div", {}, "Dibayar"), el("div", {}, rupiah(h.dibayar))),
       el("div", { class: "row" }, el("div", {}, "Sisa"), el("strong", {}, rupiah(h.sisa))),
-      h.tgl_janji ? el("div", { class: "row" }, el("div", {}, "Janji selesai"), el("div", {}, h.tgl_janji)) : false
+      h.tgl_janji ? el("div", { class: "row" }, el("div", {}, "Janji selesai"), el("div", {}, new Date(h.tgl_janji).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" }))) : false
     ),
     el("button", { onclick: aman(layarOrderBaru) }, "Order baru lagi"),
     el("button", { class: "soft", onclick: aman(layarDaftarOrder) }, "Lihat daftar order"),
@@ -399,6 +408,11 @@ async function layarDaftarOrder() {
   await muat();
 }
 
+async function ubahStatus(id, isi) {
+  const { error } = await sb.from("order").update(isi).eq("id", id);
+  if (error) throw error;
+}
+
 // ============================================================
 // LAYAR DETAIL ORDER
 // ============================================================
@@ -413,21 +427,21 @@ async function layarDetailOrder(id) {
   // transisi status
   const boleh = TRANSISI_VALID[o.status] || [];
   if (boleh.includes("proses")) aksi.push(el("button", { onclick: aman(async () => {
-    await sb.from("order").update({ status: "proses" }).eq("id", o.id);
+    await ubahStatus(o.id, { status: "proses" });
     await layarDetailOrder(o.id);
   }) }, "Mulai proses"));
   if (boleh.includes("selesai")) aksi.push(el("button", { onclick: aman(async () => {
-    await sb.from("order").update({ status: "selesai" }).eq("id", o.id);
+    await ubahStatus(o.id, { status: "selesai" });
     await layarDetailOrder(o.id);
   }) }, "Tandai selesai"));
   if (boleh.includes("diambil")) aksi.push(el("button", { onclick: aman(async () => {
-    await sb.from("order").update({ status: "diambil" }).eq("id", o.id);
+    await ubahStatus(o.id, { status: "diambil" });
     await layarDetailOrder(o.id);
   }) }, "Tandai diambil"));
   if (boleh.includes("batal")) aksi.push(el("button", { class: "soft", onclick: aman(async () => {
     const alasan = prompt("Alasan batal?");
     if (!alasan || !alasan.trim()) return pesan("Alasan batal wajib diisi");
-    await sb.from("order").update({ status: "batal", alasan_batal: alasan.trim() }).eq("id", o.id);
+    await ubahStatus(o.id, { status: "batal", alasan_batal: alasan.trim() });
     await layarDetailOrder(o.id);
   }) }, "Batalkan order"));
 
@@ -474,6 +488,4 @@ function layarPelunasan(o) {
       el("label", {}, "Jumlah bayar (Rp)"), jumlah,
       el("label", {}, "Metode"), metode,
       el("button", { type: "submit" }, "Simpan pembayaran")),
-    el("button", { class: "plain", onclick: aman(() => layarDetailOrder(o.id)) }, "Kembali")
-  ]);
-}
+    el("button", { class: "pla
