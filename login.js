@@ -105,16 +105,6 @@ function layarGantiPin(lama) {
   }, layarNama);
 }
 
-
-function layarBeranda() {
-  modeOwner = false;
-  halaman("Halo, " + staf.nama, akun.laundry, [
-    el("div", { class: "card" }, el("h2", {}, "Login berhasil"), "Menu order dan kas menyusul di tahap berikutnya."),
-    el("button", { class: "soft", onclick: aman(layarPilihOwner) }, "🔑 Mode Owner"),
-    el("button", { onclick: aman(async () => { await rpc("keluar_staf"); await layarNama(); }) }, "Ganti orang")
-  ]);
-}
-
 async function layarPilihOwner() {
   const pemilik = (await daftarStaf()).filter(s => s.aktif && s.pemilik);
   halaman("Mode Owner", "Pilih nama owner", [

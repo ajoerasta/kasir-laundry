@@ -488,4 +488,6 @@ function layarPelunasan(o) {
       el("label", {}, "Jumlah bayar (Rp)"), jumlah,
       el("label", {}, "Metode"), metode,
       el("button", { type: "submit" }, "Simpan pembayaran")),
-    el("button", { class: "pla
+    el("button", { class: "plain", onclick: aman(() => layarDetailOrder(o.id)) }, "Kembali")
+  ]);
+}
