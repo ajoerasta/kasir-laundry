@@ -270,7 +270,10 @@ async function layarOrderBaru() {
         el("label", {}, "🛵 Ongkir (Rp)"), isian({ type: "number", inputmode: "numeric", min: 0 }, "ongkir", true),
         modeOwner && el("label", {}, "Diskon (Rp)"),
         modeOwner && isian({ type: "number", inputmode: "numeric", min: 0 }, "diskon", true)),
-      el("button", { class: "plain", onclick: aman(layarBeranda) }, "Batal"),
+      el("button", { class: "plain", onclick: aman(async () => {
+        if (dipilih().length && !confirm("Buang order yang belum disimpan?")) return;
+        await layarBeranda();
+      }) }, "Batal"),
       el("div", { class: "bawah" }, el("div", {}, jml, tot),
         el("button", { onclick: () => {
           if (!s.plg && !s.baru) return pesan("Pilih pelanggan dulu");
@@ -427,7 +430,7 @@ async function ubahStatus(id, isi) {
   if (error) throw error;
 }
 
-// =======================================
+// ============================================================
 // LAYAR DETAIL ORDER
 // ============================================================
 
