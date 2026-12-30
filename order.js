@@ -132,230 +132,241 @@ function layarBeranda() {
 }
 
 // ============================================================
-// LAYAR ORDER BARU
+// LAYAR ORDER BARU (isi) -> PERIKSA & BAYAR -> SUKSES
 // ============================================================
 
-async function layarOrderBaru() {
-  // state form
-  const state = {
-    kunci: buatKunci(),          // sekali per order
-    pelanggan: null,             // {id, nama, hp}
-    items: [],                   // [{layanan_id, nama, satuan, harga, qty}]
-    potong: 0,
-    keterangan: "",
-    ongkir: 0,
-    diskon: 0,
-    bayar: 0,
-    metode: "tunai"
-  };
+document.head.append(el("style", {}, `
+.tab{display:flex;gap:6px;background:#e0e7ff;padding:5px;border-radius:16px;margin-bottom:12px}
+.tab button,.pil button{margin:0;padding:11px 6px;background:none;color:#3730a3}
+.tab button.on{background:#4f46e5;color:#fff}
+.tab button.on.ex{background:#f59e0b}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.tile{background:#fff;border:2.5px solid transparent;border-radius:18px;padding:12px 8px;text-align:center;box-shadow:0 6px 18px #312e8114}
+.tile.on{border-color:#4f46e5;background:#eef2ff}
+.tile .ik{font-size:30px;display:block}
+.tile b{display:block;font-size:14px;margin-top:4px}
+.tile small{color:#64748b}
+.step{display:flex;align-items:center;gap:4px;margin-top:8px}
+.step button{width:38px;flex:none;margin:0;padding:7px 0;font-size:18px}
+.step input{flex:1;min-width:0;text-align:center;font:700 17px inherit;border:0;border-radius:10px;padding:8px 0;background:#fff;color:#1e1b4b}
+.pil{display:flex;gap:8px}
+.pil button{border:2px solid #c7d2fe;border-radius:14px}
+.pil button.on{background:#4f46e5;border-color:#4f46e5;color:#fff}
+.bawah{position:sticky;bottom:10px;display:flex;align-items:center;gap:12px;background:#1e1b4b;color:#fff;border-radius:20px;padding:12px 12px 12px 18px;box-shadow:0 10px 24px #1e1b4b55}
+.bawah div{flex:1}.bawah b{display:block;font-size:21px}
+.bawah button{width:auto;margin:0;padding:13px 22px;background:#fbbf24;color:#1e1b4b}
+.info{background:#fef3c7;border-radius:12px;padding:10px 12px;margin-top:10px;font-size:14px}
+.besar{font-size:52px;text-align:center}
+#msg{bottom:96px}
+`));
 
-  // muat layanan aktif
+const IKON = [[/sepatu/i,"👟"],[/boneka/i,"🧸"],[/bed|sprei/i,"🛏️"],[/selimut/i,"🛌"],[/karpet/i,"🧶"],
+  [/cuci.*setrika/i,"👕"],[/setrika/i,"♨️"],[/cuci/i,"🧺"]];
+const ikon = nama => (IKON.find(([r]) => r.test(nama)) || [0,"👚"])[1];
+
+async function layarOrderBaru() {
   const { data: layanan, error } = await sb.from("layanan")
-    .select("id,nama,harga,satuan,paket,lama_jam")
-    .eq("aktif", true)
-    .order("nama");
+    .select("id,nama,harga,satuan,paket,lama_jam").eq("aktif", true).order("nama");
   if (error) throw error;
 
-  const wadah = el("div", {});
+  const s = { kunci: buatKunci(), plg: null, baru: false, nama: "", hp: "", alamat: "",
+    paket: "reguler", qty: {}, potong: 0, ket: "", ongkir: 0, diskon: 0,
+    cara: "penuh", dp: 0, metode: "tunai", terima: 0 };
+  const dipilih = () => layanan.filter(l => s.qty[l.id] > 0);
+  const total = () => Math.max(dipilih().reduce((a, l) => a + Math.round(l.harga * s.qty[l.id]), 0)
+    - s.diskon + s.ongkir, 0);
+  const hpBersih = () => s.hp.replace(/\D/g, "").replace(/^62/, "0");
 
-  function hitungTotal() {
-    const sub = state.items.reduce((a, it) => a + it.harga * it.qty, 0);
-    return Math.max(sub - state.diskon + state.ongkir, 0);
-  }
-
-  function gambar() {
-    const total = hitungTotal();
-    const sisa = Math.max(total - state.bayar, 0);
-
-    // --- bagian pelanggan ---
-    const pelangganBox = el("div", { class: "card" },
-      el("h2", {}, "Pelanggan"),
-      state.pelanggan || state.namaBaru
-        ? el("div", { class: "row" },
-            el("div", {}, (state.pelanggan || state.namaBaru).nama,
-              el("small", {}, ((state.pelanggan || state.namaBaru).hp || "") + (state.pelanggan ? "" : " · baru"))),
-            el("button", { class: "soft", onclick: () => { state.pelanggan = state.namaBaru = null; gambar(); } }, "Ganti"))
-        : el("button", { class: "soft", onclick: aman(pilihPelanggan) }, "Cari / tambah pelanggan")
-    );
-
-    // --- bagian layanan ---
-    const pilihLayanan = (paket) => {
-      const isi = layanan.filter(l => l.paket === paket);
-      if (isi.length === 0) return false;
-      return el("div", { class: "card" },
-        el("h2", {}, paket === "express" ? "⚡ Express" : "Reguler"),
-        ...isi.map(l => el("div", { class: "row" },
-          el("div", {}, l.nama,
-            el("small", {}, rupiah(l.harga) + "/" + l.satuan)),
-          el("button", { class: "soft", onclick: () => tambahItem(l) }, "Tambah")))
-      );
+  // ---------- layar 1: isi order ----------
+  function layarIsi() {
+    const kotakPlg = el("div", { class: "card" });
+    const tab = el("div", { class: "tab" });
+    const grid = el("div", { class: "grid" });
+    const jml = el("span", {}), tot = el("b", {});
+    const hitung = () => {
+      jml.textContent = dipilih().length + " layanan";
+      tot.textContent = rupiah(total());
+    };
+    const isian = (attr, kunci, angka) => {
+      const i = el("input", { ...attr, value: s[kunci] || "" });
+      i.oninput = () => { s[kunci] = angka ? Math.max(Math.round(Number(i.value)) || 0, 0) : i.value; hitung(); };
+      return i;
     };
 
-    function tambahItem(l) {
-      const ada = state.items.find(it => it.layanan_id === l.id);
-      if (ada) ada.qty += 1;
-      else state.items.push({ layanan_id: l.id, nama: l.nama, satuan: l.satuan, harga: l.harga, qty: 1 });
-      gambar();
+    function gambarPelanggan() {
+      if (s.plg) {
+        return kotakPlg.replaceChildren(el("div", { class: "row", style: "border:0;padding:0" },
+          el("div", {}, el("b", {}, "👤 " + s.plg.nama), el("small", {}, s.plg.hp)),
+          el("button", { class: "soft", onclick: () => { s.plg = null; gambarPelanggan(); } }, "Ganti")));
+      }
+      if (s.baru) {
+        return kotakPlg.replaceChildren(el("h2", {}, "Pelanggan baru"),
+          el("label", {}, "Nama"), isian({ type: "text", maxlength: 60, autocomplete: "off" }, "nama"),
+          el("label", {}, "No. HP"), isian({ type: "text", inputmode: "tel", maxlength: 20, autocomplete: "off" }, "hp"),
+          el("label", {}, "Alamat (kalau diantar)"), isian({ type: "text", maxlength: 200, autocomplete: "off" }, "alamat"),
+          el("button", { class: "plain", onclick: () => { s.baru = false; s.nama = s.hp = s.alamat = ""; gambarPelanggan(); } }, "Batal, cari yang lama"));
+      }
+      const cari = el("input", { type: "text", placeholder: "🔍 Ketik nama / no. HP", autocomplete: "off" });
+      const hasil = el("div", {});
+      let jeda, urutan = 0;
+      cari.oninput = () => {
+        clearTimeout(jeda);
+        const n = ++urutan;
+        const q = cari.value.replace(/[,()%*"\\]/g, "").trim();
+        if (q.length < 2) return hasil.replaceChildren();
+        jeda = setTimeout(async () => {
+          const r = await sb.from("pelanggan").select("id,nama,hp").eq("aktif", true)
+            .or(`nama.ilike.%${q}%,hp.ilike.%${q}%`).limit(5);
+          if (n !== urutan) return;
+          if (r.error) return pesan(terjemah(r.error));
+          hasil.replaceChildren(...(r.data.length
+            ? r.data.map(p => el("button", { class: "soft", onclick: () => { s.plg = p; gambarPelanggan(); } }, p.nama + " · " + p.hp))
+            : [el("div", { class: "info" }, "Belum terdaftar.")]));
+        }, 300);
+      };
+      kotakPlg.replaceChildren(cari, hasil,
+        el("button", { class: "plain", onclick: () => {
+          const q = cari.value.trim();
+          s.baru = true;
+          if (/^[+0-9 -]+$/.test(q)) s.hp = q; else s.nama = q;
+          gambarPelanggan();
+        } }, "➕ Pelanggan baru"));
     }
 
-    // --- bagian item ---
-    const itemBox = state.items.length
-      ? el("div", { class: "card" },
-          el("h2", {}, "Item"),
-          ...state.items.map((it, idx) => {
-            const qty = el("input", {
-              type: "number", inputmode: "decimal", min: 0.01, step: 0.5,
-              value: it.qty, style: "width:5em",
-              onchange: () => { it.qty = Number(qty.value) || 0; if (it.qty <= 0) state.items.splice(idx, 1); gambar(); }
-            });
-            return el("div", { class: "row" },
-              el("div", {}, it.nama, el("small", {}, rupiah(it.harga) + "/" + it.satuan)),
-              qty,
-              el("div", {}, rupiah(it.harga * it.qty)),
-              el("button", { class: "soft", onclick: () => { state.items.splice(idx, 1); gambar(); } }, "✕"));
-          }))
-      : el("div", { class: "card" }, "Belum ada item. Pilih layanan di atas.");
+    function ubah(l, nilai) {
+      const n = l.satuan === "pcs" ? Math.round(nilai) : Math.round(nilai * 100) / 100;
+      if (n > 0) s.qty[l.id] = n; else delete s.qty[l.id];
+      gambarLayanan();
+    }
+    function gambarLayanan() {
+      tab.replaceChildren(...[["reguler", "Reguler"], ["express", "⚡ Express"]].map(([v, t]) => {
+        const n = dipilih().filter(l => l.paket === v).length;
+        return el("button", { class: s.paket === v ? "on" + (v === "express" ? " ex" : "") : "",
+          onclick: () => { s.paket = v; gambarLayanan(); } }, t + (n ? " (" + n + ")" : ""));
+      }));
+      grid.replaceChildren(...layanan.filter(l => l.paket === s.paket).map(l => {
+        const q = s.qty[l.id] || 0, langkah = l.satuan === "kg" ? 0.5 : 1;
+        const angka = el("input", { type: "number", inputmode: "decimal", step: "any", value: q });
+        angka.onchange = () => ubah(l, Number(angka.value) || 0);
+        return el("div", { class: "tile" + (q ? " on" : ""), onclick: () => { if (!q) ubah(l, 1); } },
+          el("span", { class: "ik" }, ikon(l.nama)), el("b", {}, l.nama),
+          el("small", {}, rupiah(l.harga) + "/" + l.satuan),
+          q > 0 && el("div", { class: "step" },
+            el("button", { class: "soft", onclick: () => ubah(l, q - langkah) }, "−"),
+            angka,
+            el("button", { onclick: () => ubah(l, q + langkah) }, "+")));
+      }));
+      hitung();
+    }
 
-    // --- bagian tambahan ---
-    const inPotong = el("input", { type: "number", inputmode: "numeric", min: 0, step: 1,
-      value: state.potong, onchange: () => { state.potong = Number(inPotong.value) || 0; } });
-    const inKet = el("input", { type: "text", maxlength: 200, value: state.keterangan,
-      onchange: () => { state.keterangan = inKet.value; } });
-    const inOngkir = el("input", { type: "number", inputmode: "numeric", min: 0, step: 1,
-      value: state.ongkir, onchange: () => { state.ongkir = Number(inOngkir.value) || 0; gambar(); } });
-    const inDiskon = el("input", { type: "number", inputmode: "numeric", min: 0, step: 1,
-      value: state.diskon, onchange: () => { state.diskon = Number(inDiskon.value) || 0; gambar(); } });
-    const inBayar = el("input", { type: "number", inputmode: "numeric", min: 0, step: 1,
-      value: state.bayar, onchange: () => { state.bayar = Number(inBayar.value) || 0; gambar(); } });
-    const pilihMetode = el("select", { onchange: () => { state.metode = pilihMetode.value; } },
-      ...METODE.map(m => el("option", { value: m }, m)));
-    pilihMetode.value = state.metode;
-
-    const tambahanBox = el("div", { class: "card" },
-      el("h2", {}, "Tambahan"),
-      el("label", {}, "Jumlah potong"), inPotong,
-      el("label", {}, "Catatan"), inKet,
-      el("label", {}, "Ongkir (Rp)"), inOngkir,
-      el("label", {}, "Diskon (Rp)"), inDiskon);
-
-    // --- bagian bayar ---
-    const bayarBox = el("div", { class: "card" },
-      el("h2", {}, "Pembayaran"),
-      el("label", {}, "Bayar sekarang (Rp)"), inBayar,
-      el("label", {}, "Metode"), pilihMetode,
-      el("div", { class: "row" }, el("div", {}, "Total"), el("strong", {}, rupiah(total))),
-      el("div", { class: "row" }, el("div", {}, "Dibayar"), el("div", {}, rupiah(state.bayar))),
-      el("div", { class: "row" }, el("div", {}, "Sisa"), el("strong", {}, rupiah(sisa))));
-
-    const tombolSimpan = el("button", {
-      onclick: aman(async () => {
-        if (state.items.length === 0) return pesan("Pilih minimal 1 layanan");
-        if (!state.pelanggan && !state.namaBaru) return pesan("Pilih atau tambah pelanggan dulu");
-
-        if (state.bayar > 0 && state.metode === "tunai") await pastikanShift();
-
-        const p = {
-          kunci: state.kunci,
-          items: state.items.map(it => ({ layanan_id: it.layanan_id, qty: it.qty })),
-          pelanggan: state.pelanggan ? state.pelanggan.id : null,
-          nama: state.pelanggan ? null : state.namaBaru?.nama,
-          hp: state.pelanggan ? null : state.namaBaru?.hp,
-          alamat: state.pelanggan ? null : state.namaBaru?.alamat,
-          potong: state.potong,
-          keterangan: state.keterangan,
-          ongkir: state.ongkir,
-          diskon: state.diskon,
-          bayar: state.bayar,
-          metode: state.metode
-        };
-        const h = await rpcSimpanOrder(p);
-        layarSukses(h);
-      })
-    }, "💾 Simpan order");
-
-    wadah.replaceChildren(
-      pelangganBox,
-      pilihLayanan("reguler"),
-      pilihLayanan("express"),
-      itemBox,
-      tambahanBox,
-      bayarBox,
-      tombolSimpan,
-      el("button", { class: "plain", onclick: aman(layarBeranda) }, "Kembali")
-    );
+    halaman("Order baru", akun.laundry, [
+      kotakPlg, tab, grid,
+      el("div", { class: "card" },
+        el("label", {}, "👕 Jumlah potong"), isian({ type: "number", inputmode: "numeric", min: 0 }, "potong", true),
+        el("label", {}, "📝 Noda / robek"), isian({ type: "text", maxlength: 200, placeholder: "cth: noda tinta di kemeja" }, "ket"),
+        el("label", {}, "🛵 Ongkir (Rp)"), isian({ type: "number", inputmode: "numeric", min: 0 }, "ongkir", true),
+        modeOwner && el("label", {}, "Diskon (Rp)"),
+        modeOwner && isian({ type: "number", inputmode: "numeric", min: 0 }, "diskon", true)),
+      el("button", { class: "plain", onclick: aman(layarBeranda) }, "Batal"),
+      el("div", { class: "bawah" }, el("div", {}, jml, tot),
+        el("button", { onclick: () => {
+          if (!s.plg && !s.baru) return pesan("Pilih pelanggan dulu");
+          if (s.baru && !s.nama.trim()) return pesan("Nama pelanggan belum diisi");
+          if (s.baru && !/^08\d{8,11}$/.test(hpBersih())) return pesan("No. HP harus 10-13 angka, diawali 08");
+          if (!dipilih().length) return pesan("Pilih minimal satu layanan");
+          layarBayar();
+        } }, "Lanjut ›"))
+    ]);
+    gambarPelanggan();
+    gambarLayanan();
   }
 
-  function tampilkanOrder() {
-    halaman("Order baru", akun.laundry, [wadah]);
+  // ---------- layar 2: periksa & bayar ----------
+  function layarBayar() {
+    const t = total();
+    const kotak = el("div", { class: "card" });
+    const pil = (kunci, opsi) => el("div", { class: "pil" }, ...opsi.map(([v, teks]) =>
+      el("button", { class: s[kunci] === v ? "on" : "", onclick: () => { s[kunci] = v; s.terima = 0; gambar(); } }, teks)));
+    const jumlahBayar = () => s.cara === "penuh" ? t : s.cara === "dp" ? s.dp : 0;
+
+    function gambar() {
+      const kembali = el("b", {});
+      const hitung = () => {
+        const k = s.terima - jumlahBayar();
+        kembali.textContent = !s.terima ? "" : k >= 0 ? "Kembalian " + rupiah(k) : "Uang kurang " + rupiah(-k);
+      };
+      const angka = kunci => {
+        const i = el("input", { type: "number", inputmode: "numeric", min: 0, value: s[kunci] || "" });
+        i.oninput = () => { s[kunci] = Math.max(Math.round(Number(i.value)) || 0, 0); hitung(); };
+        return i;
+      };
+      const bayar = s.cara !== "nanti";
+      kotak.replaceChildren(...[
+        el("h2", {}, "Pembayaran"),
+        pil("cara", [["penuh", "Penuh"], ["dp", "DP"], ["nanti", "Nanti"]]),
+        s.cara === "dp" && el("label", {}, "Jumlah DP (Rp)"),
+        s.cara === "dp" && angka("dp"),
+        s.cara === "dp" && el("button", { class: "soft", onclick: () => { s.dp = Math.round(t / 2); gambar(); } }, "DP 50% · " + rupiah(Math.round(t / 2))),
+        bayar && el("label", {}, "Metode"),
+        bayar && pil("metode", [["tunai", "💵 Cash"], ["transfer", "🏦 Transfer"], ["qris", "📱 QRIS"]]),
+        bayar && s.metode === "tunai" && el("label", {}, "Uang diterima (Rp)"),
+        bayar && s.metode === "tunai" && angka("terima"),
+        bayar && s.metode === "tunai" && kembali,
+        bayar && el("div", { class: "info" }, {
+          tunai: "Pastikan uang diterima dan kembalian sesuai.",
+          transfer: "Cek mutasi rekening, pastikan dana sudah masuk.",
+          qris: "Cek notifikasi QRIS, pastikan pembayaran sudah tercatat."
+        }[s.metode])
+      ].filter(Boolean));
+      hitung();
+    }
+
+    const baris = (kiri, kanan, kecil) => el("div", { class: "row" },
+      el("div", {}, kiri, kecil && el("small", {}, kecil)), el("b", {}, kanan));
+
+    halaman("Periksa & bayar", "Cek dulu sebelum disimpan", [
+      el("div", { class: "card" },
+        el("h2", {}, "👤 " + (s.plg ? s.plg.nama : s.nama)),
+        ...dipilih().map(l => baris(l.nama + (l.paket === "express" ? " ⚡" : ""),
+          rupiah(Math.round(l.harga * s.qty[l.id])), s.qty[l.id] + " " + l.satuan + " × " + rupiah(l.harga))),
+        s.ongkir > 0 && baris("Ongkir", rupiah(s.ongkir)),
+        s.diskon > 0 && baris("Diskon", "-" + rupiah(s.diskon)),
+        (s.potong > 0 || s.ket) && el("div", { class: "info" },
+          [s.potong > 0 ? s.potong + " potong" : "", s.ket].filter(Boolean).join(" · ")),
+        baris("Total", rupiah(t)),
+        el("button", { class: "soft", onclick: layarIsi }, "✏️ Ubah data")),
+      kotak,
+      el("button", { onclick: aman(async () => {
+        const n = jumlahBayar();
+        if (s.cara === "dp" && (n <= 0 || n >= t)) return pesan("DP harus lebih dari 0 dan kurang dari total");
+        const tunai = n > 0 && s.metode === "tunai";
+        if (tunai && s.terima && s.terima < n) return pesan("Uang diterima kurang");
+        if (tunai) await pastikanShift();
+        const h = await rpcSimpanOrder({ kunci: s.kunci,
+          items: dipilih().map(l => ({ layanan_id: l.id, qty: s.qty[l.id] })),
+          pelanggan: s.plg?.id, nama: s.plg ? null : s.nama.trim(), hp: s.plg ? null : hpBersih(),
+          alamat: s.plg ? null : s.alamat.trim(), potong: s.potong, keterangan: s.ket.trim(),
+          ongkir: s.ongkir, diskon: s.diskon, bayar: n, metode: s.metode });
+        layarSukses(h, tunai && s.terima ? s.terima - n : null);
+      }) }, "✅ Konfirmasi & simpan")
+    ]);
     gambar();
   }
 
-  // --- pilih/tambah pelanggan ---
-  async function pilihPelanggan() {
-    const cari = el("input", { type: "text", placeholder: "Nama atau HP", autocomplete: "off" });
-    const hasilBox = el("div", {});
-    const namaBaru = el("input", { type: "text", maxlength: 60, autocomplete: "off" });
-    const hpBaru = el("input", { type: "text", inputmode: "tel", maxlength: 20, autocomplete: "off" });
-    const alamatBaru = el("input", { type: "text", maxlength: 200, autocomplete: "off" });
-
-    async function cariPelanggan() {
-      const q = cari.value.replace(/[,()%*"\\]/g, "").trim();
-      if (!q) return hasilBox.replaceChildren(el("div", {}, "Ketik nama atau HP"));
-      const { data, error } = await sb.from("pelanggan")
-        .select("id,nama,hp,alamat")
-        .eq("aktif", true)
-        .or(`nama.ilike.%${q}%,hp.ilike.%${q}%`)
-        .limit(20);
-      if (error) throw error;
-      hasilBox.replaceChildren(
-        data.length === 0
-          ? el("div", {}, "Tidak ditemukan. Tambah di bawah.")
-          : el("div", {}, ...data.map(p => el("button", {
-              class: "soft",
-              onclick: () => { state.pelanggan = p; state.namaBaru = null; tampilkanOrder(); }
-            }, p.nama + " · " + p.hp)))
-      );
-    }
-
-    halaman("Pilih pelanggan", "Cari yang lama atau tambah baru", [
-      el("div", { class: "card" },
-        el("label", {}, "Cari"), cari,
-        el("button", { class: "soft", onclick: aman(cariPelanggan) }, "Cari"),
-        hasilBox),
-      el("form", { class: "card", onsubmit: aman(async ev => {
-        ev.preventDefault();
-        const nama = namaBaru.value.trim();
-        const hp = hpBaru.value.trim();
-        if (!nama || !hp) return pesan("Nama dan HP wajib diisi");
-        state.namaBaru = { nama, hp, alamat: alamatBaru.value.trim() || null };
-        state.pelanggan = null;
-        tampilkanOrder();
-      }) },
-        el("h2", {}, "Tambah pelanggan baru"),
-        el("label", {}, "Nama"), namaBaru,
-        el("label", {}, "HP"), hpBaru,
-        el("label", {}, "Alamat (opsional)"), alamatBaru,
-        el("button", { type: "submit" }, "Pakai pelanggan ini")),
-      el("button", { class: "plain", onclick: tampilkanOrder }, "Kembali")
-    ]);
-  }
-
-  tampilkanOrder();
+  layarIsi();
 }
 
-// ============================================================
-// LAYAR SUKSES
-// ============================================================
-
-function layarSukses(h) {
-  halaman("Order tersimpan", "No. nota " + (h.no_nota || "-"), [
+function layarSukses(h, kembalian) {
+  const baris = (a, b) => el("div", { class: "row" }, el("div", {}, a), el("b", {}, b));
+  halaman("Tersimpan", "No. nota " + (h.no_nota || "-"), [
     el("div", { class: "card" },
-      el("div", { class: "row" }, el("div", {}, "Total"), el("strong", {}, rupiah(h.total))),
-      el("div", { class: "row" }, el("div", {}, "Dibayar"), el("div", {}, rupiah(h.dibayar))),
-      el("div", { class: "row" }, el("div", {}, "Sisa"), el("strong", {}, rupiah(h.sisa))),
-      h.tgl_janji ? el("div", { class: "row" }, el("div", {}, "Janji selesai"), el("div", {}, new Date(h.tgl_janji).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" }))) : false
-    ),
-    el("button", { onclick: aman(layarOrderBaru) }, "Order baru lagi"),
+      el("div", { class: "besar" }, "✅"),
+      baris("Total", rupiah(h.total)),
+      baris("Dibayar", rupiah(h.dibayar)),
+      baris("Sisa", rupiah(h.sisa)),
+      kembalian != null && baris("Kembalian", rupiah(kembalian)),
+      h.tgl_janji && baris("Janji selesai", new Date(h.tgl_janji).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" }))),
+    el("button", { onclick: aman(layarOrderBaru) }, "➕ Order baru lagi"),
     el("button", { class: "soft", onclick: aman(layarDaftarOrder) }, "Lihat daftar order"),
     el("button", { class: "plain", onclick: aman(layarBeranda) }, "Kembali ke beranda")
   ]);
