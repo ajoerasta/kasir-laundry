@@ -148,7 +148,10 @@ document.head.append(el("style", {}, `
 .tile small{color:#64748b}
 .step{display:flex;align-items:center;gap:4px;margin-top:8px}
 .step button{width:38px;flex:none;margin:0;padding:7px 0;font-size:18px}
-.step input{flex:1;min-width:0;text-align:center;font:700 17px inherit;border:0;border-radius:10px;padding:8px 0;background:#fff;color:#1e1b4b}
+.step .isi{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:3px;margin:0;background:#fff;border-radius:10px;padding:8px 2px}
+.step input[type=number]{width:3.2em;min-width:0;padding:0;text-align:right;font:700 17px system-ui,sans-serif;border:0;background:none;color:#1e1b4b;-moz-appearance:textfield;appearance:textfield}
+.step input::-webkit-inner-spin-button{-webkit-appearance:none}
+.step .isi span{font-size:14px;font-weight:700;color:#4f46e5}
 .pil{display:flex;gap:8px}
 .pil button{border:2px solid #c7d2fe;border-radius:14px}
 .pil button.on{background:#4f46e5;border-color:#4f46e5;color:#fff}
@@ -184,7 +187,7 @@ async function layarOrderBaru() {
     const grid = el("div", { class: "grid" });
     const jml = el("span", {}), tot = el("b", {});
     const hitung = () => {
-      jml.textContent = dipilih().length + " layanan";
+      jml.textContent = dipilih().map(l => s.qty[l.id] + " " + l.satuan).join(" + ") || "Belum ada layanan";
       tot.textContent = rupiah(total());
     };
     const isian = (attr, kunci, angka) => {
@@ -253,7 +256,7 @@ async function layarOrderBaru() {
           el("small", {}, rupiah(l.harga) + "/" + l.satuan),
           q > 0 && el("div", { class: "step" },
             el("button", { class: "soft", onclick: () => ubah(l, q - langkah) }, "−"),
-            angka,
+            el("label", { class: "isi", onclick: () => angka.focus() }, angka, el("span", {}, l.satuan)),
             el("button", { onclick: () => ubah(l, q + langkah) }, "+")));
       }));
       hitung();
