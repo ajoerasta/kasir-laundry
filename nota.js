@@ -178,7 +178,32 @@ const LAYANAN_PRINTER = [
 ];
 let alat = null, saluran = null, sedangCetak = false;
 
+// Di APK tidak ada Web Bluetooth, jadi pakai plugin bawaan Capacitor.
+// Hasilnya dibuat mirip "characteristic" milik Chrome supaya cetak() tidak berubah.
+let printerApk = null;
+async function sambungPrinterApk() {
+  const ble = window.Capacitor.Plugins.BluetoothLe;
+  if (!ble) throw new Error("Plugin Bluetooth belum terpasang di APK ini");
+  await ble.initialize({});
+  if (!printerApk) printerApk = await ble.requestDevice({ optionalServices: LAYANAN_PRINTER });
+  const { deviceId } = printerApk;
+  try {
+    await ble.disconnect({ deviceId }).catch(() => {});
+    await ble.connect({ deviceId });
+    for (const s of (await ble.getServices({ deviceId })).services) {
+      const c = s.characteristics.find(c => c.properties.write || c.properties.writeWithoutResponse);
+      if (!c) continue;
+      const kirim = jenis => data => ble[jenis]({ deviceId, service: s.uuid, characteristic: c.uuid,
+        value: Array.from(data, n => n.toString(16).padStart(2, "0")).join("") });
+      return { properties: c.properties, writeValueWithResponse: kirim("write"),
+        writeValueWithoutResponse: kirim("writeWithoutResponse") };
+    }
+    throw new Error("Perangkat ini bukan printer yang dikenali");
+  } catch (e) { printerApk = null; throw e; }
+}
+
 async function sambungPrinter() {
+  if (window.Capacitor?.isNativePlatform?.()) return sambungPrinterApk();
   if (!navigator.bluetooth) throw new Error("Browser ini tidak bisa cetak Bluetooth. Pakai Chrome di Android.");
   if (saluran && alat?.gatt.connected) return saluran;
   saluran = null;
