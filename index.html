@@ -3,10 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#4f46e5">
+<meta name="theme-color" content="#f6f5f9">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://cdn.jsdelivr.net 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src https://bqymorwgkkgmllfgstjw.supabase.co; img-src data:; base-uri 'none'; form-action 'none'">
 <title>Kasir Laundry</title>
 <link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="tema.css?v=1">
 </head>
 <body>
 <div id="app"></div>
@@ -19,6 +20,7 @@
 <script src="gambar.js?v=1"></script>
 <script src="nota.js?v=8"></script>
 <script src="kas.js?v=1"></script>
+<script src="tema.js?v=1"></script>
 <script src="kembali.js?v=4"></script>
 <script>
 mulai().catch(e => halaman("Ada masalah", terjemah(e), [el("button", { onclick: () => location.reload() }, "Muat ulang")]));
