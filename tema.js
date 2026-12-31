@@ -24,7 +24,6 @@ layarBeranda = function () {
     el("div", { class: "menu-kotak" },
       tombol("", layarDaftarOrder, ikonBulat("daftar"), "Daftar order"),
       tombol("", layarKas, ikonBulat("kas", "hijau"), "Kas & shift")),
-    tombol("menu-baris", layarPilihOwner, ikonBulat("kunci", "kuning"), "Mode Owner"),
     tombol("menu-baris ganti", async () => { await rpc("keluar_staf"); await layarNama(); }, ikonBulat("orang"), "Ganti orang")
   ]);
 };

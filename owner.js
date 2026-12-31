@@ -41,7 +41,7 @@ async function layarOwner() {
       aktif.length > 20 ? el("small", {}, "+" + (aktif.length - 20) + " order lainnya") : false),
     el("div", { class: "menu-owner" },
       menu("👥 Karyawan", layarPegawai), menu("🧺 Layanan & harga", () => layarLayanan()),
-      menu("📊 Rekap", () => layarRekap()), menu("🧾 Pengaturan nota", layarAturNota)),
+      menu("🏷️ Diskon & promo", layarPromo), menu("📊 Rekap", () => layarRekap()), menu("🧾 Pengaturan nota", layarAturNota)),
     el("button", { onclick: aman(layarOwner) }, "🔄 Muat ulang angka"),
     tombolKeluarAkun()
   ], true);

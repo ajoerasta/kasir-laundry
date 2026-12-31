@@ -126,7 +126,6 @@ function layarBeranda() {
     el("div", { class: "card" }, el("h2", {}, "Kasir"), "Pilih menu di bawah."),
     el("button", { onclick: aman(layarOrderBaru) }, "➕ Order baru"),
     el("button", { class: "soft", onclick: aman(layarDaftarOrder) }, "📋 Daftar order"),
-    el("button", { class: "soft", onclick: aman(layarPilihOwner) }, "🔑 Mode Owner"),
     el("button", { onclick: aman(async () => { await rpc("keluar_staf"); await layarNama(); }) }, "Ganti orang")
   ]);
 }
@@ -174,10 +173,11 @@ async function layarOrderBaru() {
 
   const s = { kunci: buatKunci(), plg: null, baru: false, nama: "", hp: "", alamat: "",
     paket: "reguler", qty: {}, potong: 0, ket: "", ongkir: 0, diskon: 0,
-    cara: "penuh", dp: 0, metode: "tunai", terima: 0 };
+    cara: "penuh", dp: 0, metode: "tunai", terima: 0, promo: await ambilPromo() };
   const dipilih = () => layanan.filter(l => s.qty[l.id] > 0);
-  const total = () => Math.max(dipilih().reduce((a, l) => a + Math.round(l.harga * s.qty[l.id]), 0)
-    - s.diskon + s.ongkir, 0);
+  const subtotal = () => dipilih().reduce((a, l) => a + Math.round(l.harga * s.qty[l.id]), 0);
+  const potongan = () => potonganPromo(dipilih(), s.qty, s.promo);
+  const total = () => Math.max(subtotal() - Math.min(s.diskon + potongan().jumlah, subtotal()) + s.ongkir, 0);
   const hpBersih = () => s.hp.replace(/\D/g, "").replace(/^62/, "0");
 
   // ---------- layar 1: isi order ----------
@@ -188,6 +188,8 @@ async function layarOrderBaru() {
     const jml = el("span", {}), tot = el("b", {});
     const hitung = () => {
       jml.textContent = dipilih().map(l => s.qty[l.id] + " " + l.satuan).join(" + ") || "Belum ada layanan";
+      const p = potongan();
+      if (p.jumlah) jml.textContent += " · " + p.label + " -" + rupiah(p.jumlah);
       tot.textContent = rupiah(total());
     };
     const isian = (attr, kunci, angka) => {
@@ -275,14 +277,15 @@ async function layarOrderBaru() {
         await layarBeranda();
       }) }, "Batal"),
       el("div", { class: "bawah" }, el("div", {}, jml, tot),
-        el("button", { onclick: () => {
+        el("button", { onclick: aman(async () => {
           if (!s.plg && !s.baru) return pesan("Pilih pelanggan dulu");
           if (s.baru && !s.nama.trim()) return pesan("Nama pelanggan belum diisi");
           if (s.baru && !/^08\d{8,11}$/.test(hpBersih())) return pesan("No. HP harus 10-13 angka, diawali 08");
           if (!dipilih().length) return pesan("Pilih minimal satu layanan");
           if (dipilih().some(l => l.satuan === "kg") && !(s.potong > 0)) return pesan("Isi jumlah potong dulu");
+          s.promo = await ambilPromo();   // aturan terbaru sebelum bayar
           layarBayar();
-        } }, "Lanjut ›"))
+        }) }, "Lanjut ›"))
     ]);
     gambarPelanggan();
     gambarLayanan();
@@ -337,7 +340,8 @@ async function layarOrderBaru() {
         ...dipilih().map(l => baris(l.nama + (l.paket === "express" ? " ⚡" : ""),
           rupiah(Math.round(l.harga * s.qty[l.id])), s.qty[l.id] + " " + l.satuan + " × " + rupiah(l.harga))),
         s.ongkir > 0 && baris("Ongkir", rupiah(s.ongkir)),
-        s.diskon > 0 && baris("Diskon", "-" + rupiah(s.diskon)),
+        potongan().jumlah > 0 && baris(potongan().label, "-" + rupiah(potongan().jumlah)),
+        s.diskon > 0 && baris("Diskon owner", "-" + rupiah(s.diskon)),
         (s.potong > 0 || s.ket) && el("div", { class: "info" },
           [s.potong > 0 ? s.potong + " potong" : "", s.ket].filter(Boolean).join(" · ")),
         baris("Total", rupiah(t)),

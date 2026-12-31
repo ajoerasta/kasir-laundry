@@ -61,3 +61,13 @@ body{background:#f6f5f9;color:#1a1528}
 #app .tahap b{display:block;font-size:24px}
 #app .menu-owner{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
 #app .menu-owner button{margin:0;min-height:76px;border-radius:20px}
+
+/* diskon & promo */
+#app .judul-saklar{display:flex;justify-content:space-between;align-items:center;margin:0}
+#app .judul-saklar h2{margin:0}
+#app input.saklar{appearance:none;width:54px;height:32px;min-height:0;margin:0;border-radius:99px;background:#dcd8e8;position:relative;flex:none}
+#app input.saklar::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;transition:left .15s}
+#app input.saklar:checked{background:#2cc876}
+#app input.saklar:checked::after{left:25px}
+#app .pita{background:#fdf0d5;color:#6b4506;border-radius:18px;padding:14px 16px;margin-bottom:10px;font-size:14px}
+#app .pita b{display:block;font-size:16px;margin-bottom:2px}
