@@ -67,12 +67,14 @@ function susun({ o, items, bayar, l, kasir }, jenis) {
     tulis(o.no_nota, { tengah: true, besar: true });
     tulis(o.nama_pelanggan, { tengah: true, besar: true });
     garis();
-    tulis("Selesai: " + tanggal(o.tgl_janji), { tebal: true });
-    items.forEach(i => lr(i.nama_layanan, qty(i)));
-    if (o.jumlah_potong) tulis("Jumlah: " + o.jumlah_potong + " potong");
-    if (o.keterangan) tulis("Noda/robek: " + o.keterangan);
+    // huruf tinggi 2x supaya mudah dibaca; jumlah ditaruh di depan nama layanan
+    const jelas = { tinggi: true, tebal: true };
+    tulis("Selesai: " + tanggal(o.tgl_janji), jelas);
+    items.forEach(i => tulis(qty(i) + "  " + i.nama_layanan, jelas));
+    if (o.jumlah_potong) tulis("Jumlah: " + o.jumlah_potong + " potong", jelas);
+    if (o.keterangan) tulis("Noda/robek: " + o.keterangan, jelas);
     garis();
-    tulis(o.sisa > 0 ? "BELUM LUNAS: " + uang(o.sisa) : "LUNAS", { tengah: true, tebal: true });
+    tulis(o.sisa > 0 ? "BELUM LUNAS: " + uang(o.sisa) : "LUNAS", { tengah: true, ...jelas });
     return b;
   }
 
@@ -86,14 +88,14 @@ function susun({ o, items, bayar, l, kasir }, jenis) {
   tulis("Nama: " + o.nama_pelanggan);
   if (kasir) tulis("Kasir: " + kasir);
   garis();
-  items.forEach(i => { tulis(i.nama_layanan); lr("  " + qty(i) + " x " + uang(i.harga), uang(i.subtotal)); });
+  items.forEach(i => { tulis(i.nama_layanan, { tinggi: true }); lr("  " + qty(i) + " x " + uang(i.harga), uang(i.subtotal), { tinggi: true }); });
   garis();
   if (o.ongkir) lr("Ongkir", uang(o.ongkir));
   if (o.diskon) lr("Diskon", "-" + uang(o.diskon));
-  lr("TOTAL", uang(o.total), { tebal: true });
+  lr("TOTAL", uang(o.total), { tebal: true, tinggi: true });
   bayar.forEach(p => lr("Bayar " + NAMA_METODE[p.metode], uang(p.jumlah)));
   if (o.status === "batal") tulis("** ORDER DIBATALKAN **", { tengah: true, tebal: true });
-  else if (o.sisa > 0) lr("SISA", uang(o.sisa), { tebal: true });
+  else if (o.sisa > 0) lr("SISA", uang(o.sisa), { tebal: true, tinggi: true });
   else tulis("** LUNAS **", { tengah: true, tebal: true });
   garis();
   if (o.jumlah_potong) tulis("Jumlah: " + o.jumlah_potong + " potong");
@@ -189,7 +191,7 @@ async function cetak(baris, logo) {
     const byte = [0x1b, 0x40];
     if (logo) byte.push(0x1b, 0x61, 0, ...await rasterLogo(logo));
     for (const b of baris) {
-      byte.push(0x1b, 0x61, b.tengah ? 1 : 0, 0x1b, 0x45, b.tebal ? 1 : 0, 0x1d, 0x21, b.besar ? 0x11 : 0);
+      byte.push(0x1b, 0x61, b.tengah ? 1 : 0, 0x1b, 0x45, b.tebal ? 1 : 0, 0x1d, 0x21, b.besar ? 0x11 : b.tinggi ? 0x01 : 0);
       for (const h of b.t) byte.push(h.charCodeAt(0));
       byte.push(10);
     }
