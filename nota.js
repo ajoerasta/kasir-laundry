@@ -366,11 +366,3 @@ async function layarAturNota() {
   gambarLogo();
   gambarContoh();
 }
-
-const ownerAsli = layarOwner;
-layarOwner = async function () {
-  await ownerAsli();
-  const main = document.querySelector("#app main");
-  main.insertBefore(el("button", { class: "soft", onclick: aman(layarAturNota), style: "margin:0 0 12px" },
-    "🧾 Pengaturan nota"), main.firstChild);
-};

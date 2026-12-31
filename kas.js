@@ -138,10 +138,3 @@ layarBeranda = function () {
   const tombol = el("button", { class: "soft", onclick: aman(layarKas) }, "💵 Kas & shift");
   main.insertBefore(tombol, main.children[3] || null);
 };
-const ownerSebelumRekap = layarOwner;
-layarOwner = async function () {
-  await ownerSebelumRekap();
-  const main = document.querySelector("#app main");
-  main.insertBefore(el("button", { onclick: aman(() => layarRekap()), style: "margin:0 0 12px" }, "📊 Rekap"),
-    main.firstChild);
-};

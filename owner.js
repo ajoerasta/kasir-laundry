@@ -1,6 +1,54 @@
 "use strict";
 
+// ---------- DASHBOARD (layar pertama owner) ----------
+const TAHAP = { masuk: "Antri", proses: "Diproses", selesai: "Siap diambil" };
+const sudahLama = t => {
+  const hari = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / 864e5);
+  return hari <= 0 ? "masuk hari ini" : "masuk " + hari + " hari lalu";
+};
+
 async function layarOwner() {
+  const mulai = new Date(); mulai.setHours(0, 0, 0, 0);
+  const dari = mulai.toISOString();
+  const [order, bayar, keluar, semua] = await Promise.all([
+    semuaBaris(() => sb.from("v_order_summary").select("total").gte("tgl_masuk", dari).neq("status", "batal").order("id")),
+    semuaBaris(() => sb.from("pembayaran").select("jumlah,metode").gte("waktu", dari).order("id")),
+    semuaBaris(() => sb.from("pengeluaran").select("jumlah").gte("dibuat_pada", dari).is("batal_pada", null).order("id")),
+    semuaBaris(() => sb.from("v_order_summary").select("no_nota,nama_pelanggan,status,sisa,total,tgl_masuk")
+      .neq("status", "batal").order("tgl_masuk"))
+  ]);
+  const aktif = semua.filter(o => o.status !== "diambil");   // paling lama di atas
+  const utang = semua.filter(o => o.sisa > 0);
+  const menu = (teks, buka) => el("button", { class: "soft", onclick: aman(buka) }, teks);
+
+  halaman(akun.laundry, "Dashboard owner", [
+    el("div", { class: "hero" },
+      el("small", {}, "Uang masuk hari ini"),
+      el("b", {}, rupiah(jumlahkan(bayar))),
+      el("small", {}, ["tunai", "transfer", "qris"].map(m =>
+        NAMA_METODE[m] + " " + rupiah(jumlahkan(bayar.filter(b => b.metode === m)))).join(" · "))),
+    el("div", { class: "card" }, el("h2", {}, "Penjualan hari ini"),
+      barisNilai("Jumlah order", String(order.length)),
+      barisNilai("Nilai penjualan", rupiah(jumlahkan(order, "total"))),
+      barisNilai("Pengeluaran", rupiah(jumlahkan(keluar))),
+      barisNilai("Belum lunas (semua)", rupiah(jumlahkan(utang, "sisa")), utang.length + " order")),
+    el("div", { class: "card" }, el("h2", {}, "Progres cucian"),
+      el("div", { class: "tahap" }, ...Object.entries(TAHAP).map(([kode, teks]) =>
+        el("div", {}, el("b", {}, String(aktif.filter(o => o.status === kode).length)), el("small", {}, teks)))),
+      aktif.length ? false : "Tidak ada cucian yang sedang jalan.",
+      ...aktif.slice(0, 20).map(o => barisNilai(o.nama_pelanggan || o.no_nota, TAHAP[o.status] || o.status,
+        o.no_nota + " · " + sudahLama(o.tgl_masuk) + (o.sisa > 0 ? " · sisa " + rupiah(o.sisa) : ""))),
+      aktif.length > 20 ? el("small", {}, "+" + (aktif.length - 20) + " order lainnya") : false),
+    el("div", { class: "menu-owner" },
+      menu("👥 Karyawan", layarPegawai), menu("🧺 Layanan & harga", () => layarLayanan()),
+      menu("📊 Rekap", () => layarRekap()), menu("🧾 Pengaturan nota", layarAturNota)),
+    el("button", { onclick: aman(layarOwner) }, "🔄 Muat ulang angka"),
+    tombolKeluarAkun()
+  ], true);
+}
+
+// ---------- KARYAWAN ----------
+async function layarPegawai() {
   const semua = await daftarStaf();
   const nama = el("input", { type: "text", required: true, maxlength: 30, autocomplete: "off" });
   const inputPin = n => el("input", { type: "password", inputmode: "numeric", pattern: "[0-9]{" + n + "}",
@@ -13,7 +61,7 @@ async function layarOwner() {
     pinOwner.required = cek.checked;
   } });
 
-  halaman(akun.laundry, "Kelola pegawai", [
+  halaman("Karyawan", akun.laundry, [
     el("div", { class: "card" }, el("h2", {}, "Daftar pegawai"),
       semua.length ? false : "Belum ada. Tambahkan di bawah.",
       ...semua.map(s => el("div", { class: "row" },
@@ -23,19 +71,18 @@ async function layarOwner() {
         el("button", { class: "soft", onclick: aman(async () => {
           if (s.aktif && !confirm("Nonaktifkan " + s.nama + "?")) return;
           await rpc("owner_set_aktif", { p_staf: s.id, p_aktif: !s.aktif });
-          await layarOwner();
+          await layarPegawai();
         }) }, s.aktif ? "Matikan" : "Aktifkan")))),
     el("form", { class: "card", onsubmit: aman(async () => {
       await rpc("owner_buat_staf", { p_nama: nama.value.trim(), p_pin: pin.value,
         p_pemilik: cek.checked, p_pin_owner: cek.checked ? pinOwner.value : null });
       pesan("Pegawai ditambahkan", true);
-      await layarOwner();
+      await layarPegawai();
     }) }, el("h2", {}, "Tambah pegawai"),
       el("label", {}, "Nama"), nama, el("label", {}, "PIN awal (4 angka)"), pin,
       el("label", {}, cek, "Orang ini owner"), kotakPinOwner,
       el("button", { type: "submit" }, "Simpan")),
-    el("button", { class: "soft", onclick: aman(() => layarLayanan()) }, "🧺 Layanan & harga"),
-    tombolKeluarAkun()
+    el("button", { class: "plain", onclick: aman(layarOwner) }, "Kembali")
   ], true);
 }
 
@@ -114,6 +161,6 @@ function layarResetPin(s) {
   layarPin("Reset PIN", "PIN sementara untuk " + s.nama, 4, async pin => {
     await rpc("owner_reset_pin", { p_staf: s.id, p_pin: pin });
     pesan("PIN direset. Wajib diganti saat masuk.", true);
-    await layarOwner();
-  }, layarOwner, true);
+    await layarPegawai();
+  }, layarPegawai, true);
 }

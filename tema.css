@@ -51,3 +51,13 @@ body{background:#f6f5f9;color:#1a1528}
 #app .bawah{bottom:0;margin:0 -16px -32px;background:#fff;color:#1a1528;border-radius:22px 22px 0 0;border-top:1px solid #eae8f2;box-shadow:0 -8px 20px #1a15280f;padding:14px 16px 18px}
 #app .bawah div span{font-size:13px;color:#767089}
 #app .bawah button{background:#1e1633;color:#fff;min-width:120px}
+
+/* dashboard owner */
+#app .hero{color:#fff;border-radius:26px;padding:20px;margin-bottom:12px;background:#1e1633 radial-gradient(circle at 88% 18%,#5b46c88c 0,transparent 48%);box-shadow:0 14px 30px #1e163338}
+#app .hero b{display:block;font-size:34px;font-weight:800;margin:6px 0 10px}
+#app .hero small{display:block;opacity:.8}
+#app .tahap{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px;text-align:center}
+#app .tahap div{background:#f0eefb;border-radius:16px;padding:10px 4px}
+#app .tahap b{display:block;font-size:24px}
+#app .menu-owner{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+#app .menu-owner button{margin:0;min-height:76px;border-radius:20px}
