@@ -265,7 +265,7 @@ async function layarOrderBaru() {
     halaman("Order baru", akun.laundry, [
       kotakPlg, tab, grid,
       el("div", { class: "card" },
-        el("label", {}, "👕 Jumlah potong"), isian({ type: "number", inputmode: "numeric", min: 0 }, "potong", true),
+        el("label", {}, "👕 Jumlah potong (wajib untuk kiloan)"), isian({ type: "number", inputmode: "numeric", min: 0 }, "potong", true),
         el("label", {}, "📝 Noda / robek"), isian({ type: "text", maxlength: 200, placeholder: "cth: noda tinta di kemeja" }, "ket"),
         el("label", {}, "🛵 Ongkir (Rp)"), isian({ type: "number", inputmode: "numeric", min: 0 }, "ongkir", true),
         modeOwner && el("label", {}, "Diskon (Rp)"),
@@ -280,6 +280,7 @@ async function layarOrderBaru() {
           if (s.baru && !s.nama.trim()) return pesan("Nama pelanggan belum diisi");
           if (s.baru && !/^08\d{8,11}$/.test(hpBersih())) return pesan("No. HP harus 10-13 angka, diawali 08");
           if (!dipilih().length) return pesan("Pilih minimal satu layanan");
+          if (dipilih().some(l => l.satuan === "kg") && !(s.potong > 0)) return pesan("Isi jumlah potong dulu");
           layarBayar();
         } }, "Lanjut ›"))
     ]);

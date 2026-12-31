@@ -127,7 +127,7 @@ async function gambarNota({ o, items, bayar, l, kasir }) {
     if (o.diskon) jumlah("Diskon", "-" + uang(o.diskon));
     jumlah("TOTAL", "Rp" + uang(o.total), true, NILA);
     bayar.forEach(p => jumlah("Bayar " + NAMA_METODE[p.metode], uang(p.jumlah)));
-    if (o.status !== "batal" && o.sisa > 0) jumlah("SISA", "Rp" + uang(o.sisa), true, "#b91c1c");
+    if (o.status !== "batal") jumlah("SISA", "Rp" + uang(o.sisa), true, o.sisa > 0 ? "#b91c1c" : "#047857");
     const [cap, warna] = o.status === "batal" ? ["BATAL", "#64748b"] : o.sisa <= 0 ? ["LUNAS", "#047857"]
       : bayar.length ? ["DP", "#c2410c"] : ["BELUM LUNAS", "#b91c1c"];
     x.save();

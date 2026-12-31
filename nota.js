@@ -74,7 +74,17 @@ function susun({ o, items, bayar, l, kasir }, jenis) {
     if (o.jumlah_potong) tulis("Jumlah: " + o.jumlah_potong + " potong", jelas);
     if (o.keterangan) tulis("Noda/robek: " + o.keterangan, jelas);
     garis();
-    tulis(o.sisa > 0 ? "BELUM LUNAS: " + uang(o.sisa) : "LUNAS", { tengah: true, ...jelas });
+    // rincian uang: total, tiap pembayaran + metodenya, sisa
+    const rinci = (judul, isi) => {   // spasi dipertahankan supaya titik dua sejajar
+      const t = judul.padEnd(9) + ": " + isi;
+      if (t.length <= LEBAR) b.push({ t, ...jelas }); else tulis(t, jelas);
+    };
+    rinci("Total", "Rp" + uang(o.total));
+    if (!bayar.length) rinci("DP", "Rp0");
+    bayar.forEach((p, n) => rinci(n ? "Pelunasan" : (Number(p.jumlah) < o.total ? "DP" : "Bayar"),
+      "Rp" + uang(p.jumlah) + " (" + NAMA_METODE[p.metode] + ")"));
+    rinci("Sisa", "Rp" + uang(o.status === "batal" ? 0 : o.sisa));
+    tulis(o.status === "batal" ? "** DIBATALKAN **" : o.sisa > 0 ? "BELUM LUNAS" : "LUNAS", { tengah: true, ...jelas });
     return b;
   }
 
@@ -96,7 +106,7 @@ function susun({ o, items, bayar, l, kasir }, jenis) {
   bayar.forEach(p => lr("Bayar " + NAMA_METODE[p.metode], uang(p.jumlah)));
   if (o.status === "batal") tulis("** ORDER DIBATALKAN **", { tengah: true, tebal: true });
   else if (o.sisa > 0) lr("SISA", uang(o.sisa), { tebal: true, tinggi: true });
-  else tulis("** LUNAS **", { tengah: true, tebal: true });
+  else { lr("SISA", "0", { tebal: true, tinggi: true }); tulis("** LUNAS **", { tengah: true, tebal: true }); }
   garis();
   if (o.jumlah_potong) tulis("Jumlah: " + o.jumlah_potong + " potong");
   if (o.keterangan) { tulis("KONDISI SAAT DITERIMA:", { tebal: true }); tulis(o.keterangan); }
