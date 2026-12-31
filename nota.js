@@ -239,7 +239,9 @@ async function tombolNota(id) {
   const d = await dataNota(id);
   let hp = String(d.o.hp_pelanggan || "").replace(/\D/g, "");
   if (hp.startsWith("0")) hp = "62" + hp.slice(1);
-  const link = new URL("nota.html?k=" + d.o.id, location.href).href;
+  // di APK alamatnya https://localhost, jadi link pelanggan diarahkan ke GitHub Pages
+  const dasar = location.hostname === "localhost" ? "https://ajoerasta.github.io/kasir-laundry/" : location.href;
+  const link = new URL("nota.html?k=" + d.o.id, dasar).href;
   const teks = "Halo " + d.o.nama_pelanggan + ", ini nota " + d.o.no_nota + " dari " + d.l.nama + ".\n" +
     "Total: Rp" + uang(d.o.total) + (d.o.sisa > 0 ? " (sisa Rp" + uang(d.o.sisa) + ")" : " (lunas)") + "\n\n" +
     "Lihat & download nota:\n" + link + "\n\n" +
