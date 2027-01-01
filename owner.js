@@ -17,6 +17,7 @@ async function layarOwner() {
     semuaBaris(() => sb.from("v_order_summary").select("no_nota,nama_pelanggan,status,sisa,total,tgl_masuk")
       .neq("status", "batal").order("tgl_masuk"))
   ]);
+  const [kartuAturan, kartuLaci, kartuBatal] = await Promise.all([kartuPromo(), kartuKas(), kartuOrderBatal()]);
   const aktif = semua.filter(o => o.status !== "diambil");   // paling lama di atas
   const utang = semua.filter(o => o.sisa > 0);
   const menu = (teks, buka) => el("button", { class: "soft", onclick: aman(buka) }, teks);
@@ -27,6 +28,7 @@ async function layarOwner() {
       el("b", {}, rupiah(jumlahkan(bayar))),
       el("small", {}, ["tunai", "transfer", "qris"].map(m =>
         NAMA_METODE[m] + " " + rupiah(jumlahkan(bayar.filter(b => b.metode === m)))).join(" · "))),
+    kartuAturan,
     el("div", { class: "card" }, el("h2", {}, "Penjualan hari ini"),
       barisNilai("Jumlah order", String(order.length)),
       barisNilai("Nilai penjualan", rupiah(jumlahkan(order, "total"))),
@@ -39,7 +41,10 @@ async function layarOwner() {
       ...aktif.slice(0, 20).map(o => barisNilai(o.nama_pelanggan || o.no_nota, TAHAP[o.status] || o.status,
         o.no_nota + " · " + sudahLama(o.tgl_masuk) + (o.sisa > 0 ? " · sisa " + rupiah(o.sisa) : ""))),
       aktif.length > 20 ? el("small", {}, "+" + (aktif.length - 20) + " order lainnya") : false),
+    kartuLaci,
+    kartuBatal,
     el("div", { class: "menu-owner" },
+      menu("📋 Daftar order", () => layarOwnerOrder()),
       menu("👥 Karyawan", layarPegawai), menu("🧺 Layanan & harga", () => layarLayanan()),
       menu("🏷️ Diskon & promo", layarPromo), menu("📊 Rekap", () => layarRekap()), menu("🧾 Pengaturan nota", layarAturNota)),
     el("button", { onclick: aman(layarOwner) }, "🔄 Muat ulang angka"),

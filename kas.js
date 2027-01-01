@@ -4,6 +4,8 @@
 const KATEGORI = { bahan: "Bahan (deterjen, plastik, dll)", uang_makan: "Uang makan", paket_data: "Paket data",
   lain_lain: "Lain-lain" };
 
+const JENIS_MUTASI = { tambah: "Tambah uang ke laci", ambil: "Diambil owner" };
+
 // Supabase membatasi 1000 baris per permintaan, jadi diambil bertahap
 async function semuaBaris(buatQuery) {
   const hasil = [];
@@ -42,6 +44,11 @@ async function layarKas() {
   const keluar = await semuaBaris(() => sb.from("pengeluaran").select("id,kategori,jumlah,catatan")
     .eq("shift_id", shift.id).is("batal_pada", null).order("dibuat_pada"));
 
+  const mutasi = await semuaBaris(() => sb.from("mutasi_kas").select("id,jenis,jumlah,catatan")
+    .eq("shift_id", shift.id).is("batal_pada", null).order("dibuat_pada"));
+  const jenis = el("select", {}, ...Object.entries(JENIS_MUTASI).map(([v, t]) => el("option", { value: v }, t)));
+  const jumlahMutasi = uangBulat(); jumlahMutasi.min = 1;
+  const catatanMutasi = el("input", { type: "text", maxlength: 100, autocomplete: "off" });
   const kategori = el("select", {}, ...Object.entries(KATEGORI).map(([v, t]) => el("option", { value: v }, t)));
   const jumlah = uangBulat(); jumlah.min = 1;
   const catatan = el("input", { type: "text", maxlength: 100, autocomplete: "off" });
@@ -67,6 +74,20 @@ async function layarKas() {
           await rpc("batal_pengeluaran", { p_id: k.id, p_alasan: alasan.trim() });
           await layarKas();
         }) }, "Batalkan")))) : false,
+    el("form", { class: "card", onsubmit: aman(async () => {
+      await rpc("catat_mutasi", { p_jenis: jenis.value, p_jumlah: Number(jumlahMutasi.value),
+        p_catatan: catatanMutasi.value.trim() || null });
+      pesan("Uang laci dicatat", true);
+      await layarKas();
+    }) }, el("h2", {}, "Uang laci di luar transaksi"), jenis, el("label", {}, "Jumlah (Rp)"), jumlahMutasi,
+      el("label", {}, "Catatan (opsional)"), catatanMutasi, el("button", { type: "submit" }, "Simpan"),
+      ...mutasi.map(m => el("div", { class: "row" },
+        el("div", {}, rupiah(m.jumlah), el("small", {}, JENIS_MUTASI[m.jenis] + (m.catatan ? " · " + m.catatan : ""))),
+        el("button", { type: "button", class: "soft", onclick: aman(async () => {
+          if (!confirm("Batalkan catatan " + rupiah(m.jumlah) + "?")) return;
+          await rpc("batal_mutasi", { p_id: m.id });
+          await layarKas();
+        }) }, "Batalkan")))),
     // angka seharusnya sengaja tidak ditampilkan sebelum uang dihitung
     el("form", { class: "card", onsubmit: aman(async () => {
       if (!confirm("Tutup shift dengan uang di laci " + rupiah(Number(dihitung.value)) + "? Tidak bisa diubah.")) return;
