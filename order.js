@@ -283,7 +283,8 @@ async function layarOrderBaru() {
           if (s.baru && !/^08\d{8,11}$/.test(hpBersih())) return pesan("No. HP harus 10-13 angka, diawali 08");
           if (!dipilih().length) return pesan("Pilih minimal satu layanan");
           if (dipilih().some(l => l.satuan === "kg") && !(s.potong > 0)) return pesan("Isi jumlah potong dulu");
-          s.promo = await ambilPromo();   // aturan terbaru sebelum bayar
+          // aturan terbaru sebelum bayar; kalau tidak ada koneksi pakai yang terakhir
+          s.promo = await batasWaktu(ambilPromo(), 5000).catch(() => null) || s.promo;
           layarBayar();
         }) }, "Lanjut ›"))
     ]);
@@ -352,13 +353,14 @@ async function layarOrderBaru() {
         if (s.cara === "dp" && (n <= 0 || n >= t)) return pesan("DP harus lebih dari 0 dan kurang dari total");
         const tunai = n > 0 && s.metode === "tunai";
         if (tunai && s.terima && s.terima < n) return pesan("Uang diterima kurang");
-        if (tunai) await pastikanShift();
-        const h = await rpcSimpanOrder({ kunci: s.kunci,
-          items: dipilih().map(l => ({ layanan_id: l.id, qty: s.qty[l.id] })),
-          pelanggan: s.plg?.id, nama: s.plg ? null : s.nama.trim(), hp: s.plg ? null : hpBersih(),
-          alamat: s.plg ? null : s.alamat.trim(), potong: s.potong, keterangan: s.ket.trim(),
-          ongkir: s.ongkir, diskon: s.diskon, bayar: n, metode: s.metode });
-        layarSukses(h, tunai && s.terima ? s.terima - n : null);
+        const h = await simpanAman({ jenis: "order", nama: s.plg ? s.plg.nama : s.nama.trim(), total: t, bayar: n,
+          metode: s.metode, rincian: [...dipilih().map(l => s.qty[l.id] + " " + l.satuan + " " + l.nama),
+            s.potong > 0 ? s.potong + " potong" : "", s.ket.trim()].filter(Boolean),
+          p: { kunci: s.kunci, items: dipilih().map(l => ({ layanan_id: l.id, qty: s.qty[l.id] })),
+            pelanggan: s.plg?.id, nama: s.plg ? null : s.nama.trim(), hp: s.plg ? null : hpBersih(),
+            alamat: s.plg ? null : s.alamat.trim(), potong: s.potong, keterangan: s.ket.trim(),
+            ongkir: s.ongkir, diskon: s.diskon, bayar: n, metode: s.metode } });
+        if (h) layarSukses(h, tunai && s.terima ? s.terima - n : null);
       }) }, "✅ Konfirmasi & simpan")
     ]);
     gambar();
@@ -501,8 +503,10 @@ function layarPelunasan(o) {
       ev.preventDefault();
       const j = Number(jumlah.value);
       if (!j || j <= 0) return pesan("Jumlah harus > 0");
-      if (metode.value === "tunai") await pastikanShift();
-      const h = await rpcBayarOrder({ kunci, order: o.id, jumlah: j, metode: metode.value });
+      const h = await simpanAman({ jenis: "lunas", nama: o.nama_pelanggan || o.no_nota, total: o.sisa, bayar: j,
+        metode: metode.value, rincian: ["Pelunasan nota " + o.no_nota],
+        p: { kunci, order: o.id, jumlah: j, metode: metode.value } });
+      if (!h) return;
       pesan("Pembayaran tersimpan", true);
       layarSukses(h);
     }) },

@@ -90,6 +90,7 @@ async function layarKas() {
         }) }, "Batalkan")))),
     // angka seharusnya sengaja tidak ditampilkan sebelum uang dihitung
     el("form", { class: "card", onsubmit: aman(async () => {
+      if (drafTertunda().length) return pesan("Masih ada order belum tersimpan. Selesaikan dulu dari beranda.");
       if (!confirm("Tutup shift dengan uang di laci " + rupiah(Number(dihitung.value)) + "? Tidak bisa diubah.")) return;
       const h = await rpc("tutup_shift", { p_dihitung: Number(dihitung.value),
         p_catatan: catatanTutup.value.trim() || null });

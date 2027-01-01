@@ -142,3 +142,14 @@ async function layarOwnerDetail(id) {
     el("button", { class: "plain", onclick: aman(() => layarOwnerOrder()) }, "Kembali")
   ], true);
 }
+
+// ---------- order tertunda yang dibatalkan di HP kasir ----------
+async function kartuDrafBatal() {
+  const { data, error } = await sb.from("draft_batal").select("staf_id,jenis,nama,total,bayar,alasan,dibuat_pada")
+    .order("dibuat_pada", { ascending: false }).limit(5);
+  if (error || !data.length) return false;
+  const staf = await namaStaf();
+  return el("div", { class: "card" }, el("h2", {}, "⚠️ Batal sebelum tercatat"),
+    ...data.map(d => barisNilai((d.nama || "-") + (d.jenis === "lunas" ? " (pelunasan)" : ""),
+      "dibayar " + rupiah(d.bayar), staf(d.staf_id) + " · " + jam(d.dibuat_pada) + " · " + d.alasan)));
+}

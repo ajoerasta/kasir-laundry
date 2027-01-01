@@ -17,7 +17,8 @@ async function layarOwner() {
     semuaBaris(() => sb.from("v_order_summary").select("no_nota,nama_pelanggan,status,sisa,total,tgl_masuk")
       .neq("status", "batal").order("tgl_masuk"))
   ]);
-  const [kartuAturan, kartuLaci, kartuBatal] = await Promise.all([kartuPromo(), kartuKas(), kartuOrderBatal()]);
+  const [kartuAturan, kartuLaci, kartuBatal, kartuDraf] = await Promise.all(
+    [kartuPromo(), kartuKas(), kartuOrderBatal(), kartuDrafBatal()]);
   const aktif = semua.filter(o => o.status !== "diambil");   // paling lama di atas
   const utang = semua.filter(o => o.sisa > 0);
   const menu = (teks, buka) => el("button", { class: "soft", onclick: aman(buka) }, teks);
@@ -42,7 +43,7 @@ async function layarOwner() {
         o.no_nota + " · " + sudahLama(o.tgl_masuk) + (o.sisa > 0 ? " · sisa " + rupiah(o.sisa) : ""))),
       aktif.length > 20 ? el("small", {}, "+" + (aktif.length - 20) + " order lainnya") : false),
     kartuLaci,
-    kartuBatal,
+    kartuDraf, kartuBatal,
     el("div", { class: "menu-owner" },
       menu("📋 Daftar order", () => layarOwnerOrder()),
       menu("👥 Karyawan", layarPegawai), menu("🧺 Layanan & harga", () => layarLayanan()),
