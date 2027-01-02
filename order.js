@@ -161,11 +161,41 @@ document.head.append(el("style", {}, `
 .info{background:#fef3c7;border-radius:12px;padding:10px 12px;margin-top:10px;font-size:14px}
 .besar{font-size:52px;text-align:center}
 #msg{bottom:96px}
+.lapis{position:fixed;inset:0;z-index:40;background:#1e1b4b88;display:flex;align-items:flex-end}
+.lembar{background:#fff;width:100%;height:85%;border-radius:24px 24px 0 0;padding:16px;display:flex;flex-direction:column;gap:8px;box-sizing:border-box}
+.lembar>*{flex:none;margin:0}.lembar>.gulung{flex:1;overflow-y:auto}
+#app .gulung button.orang{display:block;width:100%;text-align:left;background:none;color:#1e1b4b;border:0;border-bottom:1px solid #e0e7ff;border-radius:0;padding:12px 4px;margin:0;box-shadow:none}
+.gulung small{display:block;color:#64748b;font-weight:400}
 `));
 
 const IKON = [[/sepatu/i,"👟"],[/boneka/i,"🧸"],[/bed|sprei/i,"🛏️"],[/selimut/i,"🛌"],[/karpet/i,"🧶"],
   [/cuci.*setrika/i,"👕"],[/setrika/i,"♨️"],[/cuci/i,"🧺"]];
 const ikon = nama => (IKON.find(([r]) => r.test(nama)) || [0,"👚"])[1];
+
+// daftar pelanggan melayang: kolom cari di atas, nama-nama di bawahnya
+function popupPelanggan(pilih, baru) {
+  let semua = pelangganSimpan();
+  const cari = el("input", { type: "text", placeholder: "🔍 Cari nama / no. HP", autocomplete: "off" });
+  const daftar = el("div", { class: "gulung" });
+  const tutup = () => lapis.remove();
+  function gambar() {
+    const k = cari.value.trim().toLowerCase();
+    const cocok = semua.filter(p => p.nama.toLowerCase().includes(k) || p.hp.includes(k))
+      .sort((a, b) => a.nama.localeCompare(b.nama));
+    daftar.replaceChildren(...cocok.slice(0, 100).map(p =>
+      el("button", { class: "orang", onclick: () => { tutup(); pilih(p); } }, el("b", {}, p.nama), el("small", {}, p.hp))));
+    if (!cocok.length) daftar.append(el("div", { class: "info" }, "Belum terdaftar."));
+    if (cocok.length > 100) daftar.append(el("div", { class: "info" }, "Ketik nama untuk mempersempit."));
+  }
+  cari.oninput = gambar;
+  const lapis = el("div", { class: "lapis", onclick: e => { if (e.target === lapis) tutup(); } },
+    el("div", { class: "lembar" }, cari, daftar,
+      el("button", { onclick: () => { tutup(); baru(cari.value.trim()); } }, "➕ Pelanggan baru"),
+      el("button", { class: "plain", onclick: tutup }, "Kembali")));
+  document.querySelector("#app main").append(lapis);
+  gambar();
+  muatPelanggan().then(data => { semua = data; gambar(); });
+}
 
 async function layarOrderBaru() {
   const layanan = await muatLayanan();
@@ -210,30 +240,14 @@ async function layarOrderBaru() {
           el("label", {}, "Alamat (kalau diantar)"), isian({ type: "text", maxlength: 200, autocomplete: "off" }, "alamat"),
           el("button", { class: "plain", onclick: () => { s.baru = false; s.nama = s.hp = s.alamat = ""; gambarPelanggan(); } }, "Batal, cari yang lama"));
       }
-      const cari = el("input", { type: "text", placeholder: "🔍 Ketik nama / no. HP", autocomplete: "off" });
-      const hasil = el("div", {});
-      let jeda, urutan = 0;
-      cari.oninput = () => {
-        clearTimeout(jeda);
-        const n = ++urutan;
-        const q = cari.value.replace(/[,()%*"\\]/g, "").trim();
-        if (q.length < 2) return hasil.replaceChildren();
-        jeda = setTimeout(async () => {
-          let data;
-          try { data = await cariPelanggan(q); } catch (e) { return pesan(terjemah(e)); }
-          if (n !== urutan) return;
-          hasil.replaceChildren(...(data.length
-            ? data.map(p => el("button", { class: "soft", onclick: () => { s.plg = p; gambarPelanggan(); } }, p.nama + " · " + p.hp))
-            : [el("div", { class: "info" }, "Belum terdaftar.")]));
-        }, 300);
+      const baru = q => {
+        s.baru = true;
+        if (/^[+0-9 -]+$/.test(q)) s.hp = q; else s.nama = q;
+        gambarPelanggan();
       };
-      kotakPlg.replaceChildren(cari, hasil,
-        el("button", { class: "plain", onclick: () => {
-          const q = cari.value.trim();
-          s.baru = true;
-          if (/^[+0-9 -]+$/.test(q)) s.hp = q; else s.nama = q;
-          gambarPelanggan();
-        } }, "➕ Pelanggan baru"));
+      kotakPlg.replaceChildren(
+        el("button", { onclick: () => popupPelanggan(p => { s.plg = p; gambarPelanggan(); }, baru) }, "👤 Pilih pelanggan"),
+        el("button", { class: "plain", onclick: () => baru("") }, "➕ Pelanggan baru"));
     }
 
     function ubah(l, nilai) {

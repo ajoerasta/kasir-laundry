@@ -179,14 +179,14 @@ const pelangganSimpan = () => {
   return c?.laundry_id === akun.laundry_id ? c.data : [];
 };
 const hpTerdaftar = hp => pelangganSimpan().some(p => p.hp === hp);
-async function cariPelanggan(q) {
-  if (navigator.onLine) try {
-    const r = await batasWaktu(sb.from("pelanggan").select("id,nama,hp").eq("aktif", true)
-      .or(`nama.ilike.%${q}%,hp.ilike.%${q}%`).limit(5), 5000);
-    if (!r.error) return r.data;
-  } catch {}
-  const k = q.toLowerCase();
-  return pelangganSimpan().filter(p => p.nama.toLowerCase().includes(k) || p.hp.includes(k)).slice(0, 5);
+async function ambilPelanggan() {
+  const data = await semuaBaris(() => sb.from("pelanggan").select("id,nama,hp").eq("aktif", true).order("id"));
+  ingat("pelanggan", { laundry_id: akun.laundry_id, data });
+  return data;
+}
+async function muatPelanggan() {
+  try { if (navigator.onLine) return await batasWaktu(ambilPelanggan(), 8000); } catch {}
+  return pelangganSimpan();
 }
 
 const promoAsli = ambilPromo;
@@ -209,8 +209,7 @@ async function segarkan() {
   try {
     await ambilLayanan();
     await ambilPromo(true);
-    ingat("pelanggan", { laundry_id: akun.laundry_id, data: await semuaBaris(() =>
-      sb.from("pelanggan").select("id,nama,hp").eq("aktif", true).order("id")) });
+    await ambilPelanggan();
   } catch { segarTerakhir = 0; }
 }
 
