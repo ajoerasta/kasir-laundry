@@ -4,17 +4,24 @@
 // ============================================================
 // TOMBOL BACK HP = tombol "Kembali" di layar
 // ============================================================
-const pasangPenjaga = () => { if (!history.state?.jaga) history.pushState({ jaga: true }, ""); };
-addEventListener("click", pasangPenjaga, true);
-let siapKeluar = false;
+// Chrome Android melewati riwayat yang dibuat tanpa sentuhan jari, lalu langsung keluar dari web.
+// Jadi penjaga hanya dibuat saat layar benar-benar disentuh, beberapa lapis sekaligus.
+const LAPIS = 6;
+const lapisSekarang = () => history.state?.jaga || 0;
+addEventListener("click", ev => {
+  if (!ev.isTrusted) return;   // klik buatan dari tombol back tidak dihitung
+  for (let n = lapisSekarang(); n < LAPIS; n++) history.pushState({ jaga: n + 1 }, "");
+}, true);
+
+let merapikan = false;
 addEventListener("popstate", () => {
+  if (merapikan) { merapikan = false; return; }
   const tombol = [...document.querySelectorAll("#app button")];
   const cari = r => tombol.find(b => r.test(b.textContent.trim()));
   const kembali = cari(/^(Kembali( ke beranda)?|Balik ke kasir)$/) || cari(/Ubah data$/) || cari(/^Batal$/);
-  if (kembali) { kembali.click(); pasangPenjaga(); return; }
-  // layar utama: back dua kali baru keluar
-  if (siapKeluar) return history.back();
-  siapKeluar = true;
+  if (kembali) return kembali.click();
+  // layar utama: buang sisa penjaga, back sekali lagi baru keluar
+  const n = lapisSekarang();
+  if (n) { merapikan = true; history.go(-n); }
   pesan("Tekan back sekali lagi untuk keluar", true);
-  setTimeout(() => { siapKeluar = false; pasangPenjaga(); }, 2000);
 });
