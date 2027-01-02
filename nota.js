@@ -278,7 +278,7 @@ async function tombolNota(id) {
   const blob = await new Promise(r => kanvasNota.toBlob(r, "image/png"));
   const file = new File([blob], "nota-" + d.o.no_nota + ".png", { type: "image/png" });
 
-  return el("div", { class: "card" }, el("h2", {}, "Nota"),
+  return el("div", { class: "card kartu-nota" }, el("h2", {}, "Nota"),
     el("p", { style: "margin-bottom:10px" }, "Kode cek: ", el("b", {}, kodeCek(d.o.id))),
     el("img", { src: kanvasNota.toDataURL("image/png"), alt: "nota " + d.o.no_nota,
       style: "display:block;width:80%;margin:auto;border:1px solid #c7d2fe;border-radius:8px" }),

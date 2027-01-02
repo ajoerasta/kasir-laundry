@@ -99,3 +99,37 @@ body{background:#f5f7fb;color:#0f172a}
 @keyframes muncul{from{opacity:0;transform:translateY(14px) scale(.9)}to{opacity:1;transform:none}}
 @keyframes hilang{to{opacity:0;visibility:hidden}}
 @media (prefers-reduced-motion:reduce){.sambut *{animation:none!important}}
+
+/* order baru, popup, bayar, sukses */
+.lukis{display:inline-flex;align-items:center;justify-content:center}
+.sembunyi{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#app header.batang{display:grid;grid-template-columns:44px 1fr;align-items:center;column-gap:10px;padding:16px 16px 12px}
+#app header.batang h1{font-size:21px}
+#app header.batang p{grid-column:2;margin:0}
+#app header .panah{grid-column:1;grid-row:1/3;width:44px;min-height:44px;height:44px;padding:0;margin:0;background:#fff;color:#0f172a;border:1px solid #e2e8f0;border-radius:50%}
+#app .huruf{width:40px;height:40px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;background:#e8efff;color:#1d4ed8;font-weight:800}
+#app .kotak-plg{padding:12px}
+#app .kotak-plg .row .huruf{flex:none}
+#app .pilih-plg{display:flex;gap:8px}
+#app .pilih-plg button{margin:0;min-height:48px}
+#app .pilih-plg .buka{flex:1;display:flex;align-items:center;gap:8px;background:#fff;color:#64748b;border:1.5px solid #cbd5e1;font-weight:500}
+#app .pilih-plg .soft{width:auto;padding:0 16px}
+#app .lembar .dua{display:flex;gap:8px}
+#app .lembar .dua button{margin:0}
+#app .lembar .gulung button.orang{display:flex;align-items:center;gap:12px}
+#app .siapa{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+#app .siapa h2{flex:1;margin:0}
+#app button.kecil{width:auto;min-height:36px;margin:0;padding:6px 14px;font-size:13px}
+#app .total{display:flex;justify-content:space-between;align-items:center;border-top:1.5px dashed #cbd5e1;padding-top:12px;margin-top:6px;font-weight:700}
+#app .total b{font-size:24px}
+#app .pil.kotak button{display:flex;flex-direction:column;align-items:center;gap:6px;min-height:72px;border-radius:16px}
+#app .pil.kotak button.on{background:#f0f5ff;color:#1d4ed8;border-color:#1d4ed8}
+#app .kembalian{display:block;margin-top:8px;font-size:18px}
+#app .bawah.satu button{flex:1;margin:0}
+#app .lingkar{width:72px;height:72px;border-radius:50%;margin:4px auto 10px;display:flex;align-items:center;justify-content:center;border:3px solid #16a34a;color:#16a34a}
+#app .lingkar svg{width:38px;height:38px}
+#app h2.tengah{text-align:center;color:#15803d}
+#app .kartu-nota{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#app .kartu-nota>*{grid-column:1/-1;margin:0}
+#app .kartu-nota>button{grid-column:auto;font-size:13px;padding:10px 6px}
+#app .kartu-nota>button:first-of-type{grid-column:1/-1;font-size:15px}
