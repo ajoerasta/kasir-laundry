@@ -97,7 +97,8 @@ async function rpcSimpanOrder(p) {
     p_ongkir: Number(p.ongkir || 0),
     p_diskon: Number(p.diskon || 0),
     p_bayar: Number(p.bayar || 0),
-    p_metode: p.metode || "tunai"
+    p_metode: p.metode || "tunai",
+    ...(p.waktu && { p_waktu: p.waktu })
   });
   const h = Array.isArray(data) ? data[0] : data;
   if (!h) throw new Error("RPC simpan_order tidak mengembalikan data");
@@ -167,9 +168,7 @@ const IKON = [[/sepatu/i,"👟"],[/boneka/i,"🧸"],[/bed|sprei/i,"🛏️"],[/s
 const ikon = nama => (IKON.find(([r]) => r.test(nama)) || [0,"👚"])[1];
 
 async function layarOrderBaru() {
-  const { data: layanan, error } = await sb.from("layanan")
-    .select("id,nama,harga,satuan,paket,lama_jam").eq("aktif", true).order("nama");
-  if (error) throw error;
+  const layanan = await muatLayanan();
 
   const s = { kunci: buatKunci(), plg: null, baru: false, nama: "", hp: "", alamat: "",
     paket: "reguler", qty: {}, potong: 0, ket: "", ongkir: 0, diskon: 0,
@@ -220,12 +219,11 @@ async function layarOrderBaru() {
         const q = cari.value.replace(/[,()%*"\\]/g, "").trim();
         if (q.length < 2) return hasil.replaceChildren();
         jeda = setTimeout(async () => {
-          const r = await sb.from("pelanggan").select("id,nama,hp").eq("aktif", true)
-            .or(`nama.ilike.%${q}%,hp.ilike.%${q}%`).limit(5);
+          let data;
+          try { data = await cariPelanggan(q); } catch (e) { return pesan(terjemah(e)); }
           if (n !== urutan) return;
-          if (r.error) return pesan(terjemah(r.error));
-          hasil.replaceChildren(...(r.data.length
-            ? r.data.map(p => el("button", { class: "soft", onclick: () => { s.plg = p; gambarPelanggan(); } }, p.nama + " · " + p.hp))
+          hasil.replaceChildren(...(data.length
+            ? data.map(p => el("button", { class: "soft", onclick: () => { s.plg = p; gambarPelanggan(); } }, p.nama + " · " + p.hp))
             : [el("div", { class: "info" }, "Belum terdaftar.")]));
         }, 300);
       };
@@ -281,6 +279,7 @@ async function layarOrderBaru() {
           if (!s.plg && !s.baru) return pesan("Pilih pelanggan dulu");
           if (s.baru && !s.nama.trim()) return pesan("Nama pelanggan belum diisi");
           if (s.baru && !/^08\d{8,11}$/.test(hpBersih())) return pesan("No. HP harus 10-13 angka, diawali 08");
+          if (s.baru && !navigator.onLine && hpTerdaftar(hpBersih())) return pesan("No. HP sudah terdaftar, cari pelanggannya");
           if (!dipilih().length) return pesan("Pilih minimal satu layanan");
           if (dipilih().some(l => l.satuan === "kg") && !(s.potong > 0)) return pesan("Isi jumlah potong dulu");
           // aturan terbaru sebelum bayar; kalau tidak ada koneksi pakai yang terakhir
@@ -354,7 +353,7 @@ async function layarOrderBaru() {
         const tunai = n > 0 && s.metode === "tunai";
         if (tunai && s.terima && s.terima < n) return pesan("Uang diterima kurang");
         const h = await simpanAman({ jenis: "order", nama: s.plg ? s.plg.nama : s.nama.trim(), total: t, bayar: n,
-          metode: s.metode, rincian: [...dipilih().map(l => s.qty[l.id] + " " + l.satuan + " " + l.nama),
+          metode: s.metode, kembalian: tunai && s.terima ? s.terima - n : null, rincian: [...dipilih().map(l => s.qty[l.id] + " " + l.satuan + " " + l.nama),
             s.potong > 0 ? s.potong + " potong" : "", s.ket.trim()].filter(Boolean),
           p: { kunci: s.kunci, items: dipilih().map(l => ({ layanan_id: l.id, qty: s.qty[l.id] })),
             pelanggan: s.plg?.id, nama: s.plg ? null : s.nama.trim(), hp: s.plg ? null : hpBersih(),
