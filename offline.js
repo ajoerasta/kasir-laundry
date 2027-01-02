@@ -266,7 +266,7 @@ layarNama = async function () {
 };
 const keluarSebelumDraf = keluarAkun;
 keluarAkun = async function () {
-  lupakan("sesi", "layanan", "pelanggan", "promo");
+  lupakan("sesi", "layanan", "pelanggan", "promo", "logo");
   segarTerakhir = 0;
   return keluarSebelumDraf();
 };

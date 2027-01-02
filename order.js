@@ -168,9 +168,21 @@ document.head.append(el("style", {}, `
 .gulung small{display:block;color:#64748b;font-weight:400}
 `));
 
-const IKON = [[/sepatu/i,"👟"],[/boneka/i,"🧸"],[/bed|sprei/i,"🛏️"],[/selimut/i,"🛌"],[/karpet/i,"🧶"],
-  [/cuci.*setrika/i,"👕"],[/setrika/i,"♨️"],[/cuci/i,"🧺"]];
-const ikon = nama => (IKON.find(([r]) => r.test(nama)) || [0,"👚"])[1];
+const IKON = [
+  [/sepatu/i, '<path d="M3 17v-7l4 1c1 2 3 3 5 2l3 3 4 1c2 .5 2 3 0 3H3z"/>'],
+  [/boneka/i, '<circle cx="12" cy="13" r="7"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="6.5" r="2.5"/><path d="M10 12h.01M14 12h.01M10 16c1 1 3 1 4 0"/>'],
+  [/bed|sprei|selimut/i, '<path d="M3 18V6M3 14h18v4M21 14v-2a3 3 0 0 0-3-3h-7v5"/><circle cx="7" cy="11" r="1.5"/>'],
+  [/karpet/i, '<rect x="4" y="5" width="16" height="14" rx="1"/><path d="M8 5v14M16 5v14M4 2v3M12 2v3M20 2v3M4 19v3M12 19v3M20 19v3"/>'],
+  [/cuci.*setrika/i, '<path d="M8 4l-5 3 2 4 2-1v10h10V10l2 1 2-4-5-3c-1 3-7 3-8 0z"/>'],
+  [/setrika/i, '<path d="M3 17h18v-3a7 7 0 0 0-7-7H8M3 17c0-4 3-6 7-6h11"/>'],
+  [/./, '<path d="M4 9h16l-2 11H6zM8 9l3-5M16 9l-3-5M9 13v3M15 13v3"/>']
+];
+function ikon(nama) {
+  const s = el("span", { class: "ik" });
+  s.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" ' +
+    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + IKON.find(([r]) => r.test(nama))[1] + "</svg>";
+  return s;
+}
 
 // daftar pelanggan melayang: kolom cari di atas, nama-nama di bawahnya
 function popupPelanggan(pilih, baru) {
@@ -266,7 +278,7 @@ async function layarOrderBaru() {
         const angka = el("input", { type: "number", inputmode: "decimal", step: "any", value: q });
         angka.onchange = () => ubah(l, Number(angka.value) || 0);
         return el("div", { class: "tile" + (q ? " on" : ""), onclick: () => { if (!q) ubah(l, 1); } },
-          el("span", { class: "ik" }, ikon(l.nama)), el("b", {}, l.nama),
+          ikon(l.nama), el("b", {}, l.nama),
           el("small", {}, rupiah(l.harga) + "/" + l.satuan),
           q > 0 && el("div", { class: "step" },
             el("button", { class: "soft", onclick: () => ubah(l, q - langkah) }, "−"),

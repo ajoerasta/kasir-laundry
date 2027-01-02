@@ -23,9 +23,11 @@ function layarLogin() {
       const { error } = await sb.auth.signInWithPassword({ email: email.value.trim(), password: sandi.value });
       if (error) throw error;
       await mulai();
+      sambutan();
     }) }, el("label", {}, "Email"), email, el("label", {}, "Password"), sandi,
       el("button", { type: "submit" }, "Masuk"))
   ]);
+  document.querySelector("#app header").prepend(el("div", { class: "lambang" }, ikonBulat("cuci", "kaca")));
 }
 
 async function keluarAkun() {
